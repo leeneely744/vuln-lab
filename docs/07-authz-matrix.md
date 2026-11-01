@@ -23,3 +23,32 @@
 - 他のログインユーザー:一覧:他人のコメントは見れない
 - 他のログインユーザー:投稿:Author欄に他人の名前を入れればなり済ませる
 - 他のログインユーザー:削除:削除される（悪意有るユーザーがリクエスト内容を改ざんして id を変更すれば可能）
+
+# Policies
+
+- Guest tries to post, edit, or delete: Guest can see comments, but they cannot see others. But if evil users try it, 401 error is returned.
+  - Why: Guest is unknows user, so this is authentication problem.
+- Logged-in user tries to touch someone else's comment: 403 error is returned.
+  - Why: This is the authorization problem, so 403 error is suited.
+- Posting under someone else's name: The server find author name by cookie and not use author property. If attackers set invalid author name to requests, the server ignores it. The request will success(302) and the saved author is `Bob` if `author=Alice` is sent.
+  - Why: People cannot use others name.
+
+## Expected results (allowed cells)
+
+| Subject × Action | Expected status | Data check afterward |
+|---|---|---|
+| guest × list | 200 | Can see all comments |
+| owner × list | 200 | Can see all comments |
+| other logged-in user × list | 200 | Can see all comments |
+| logged-in user × post | 302 | A new comment is saved. Author is the session user. |
+| owner × edit | 302 | A target comment is updated. |
+| owner × delete | 302 | A target comment is deleted. |
+
+Denied cells: Guest get status 401. Other user get 403. Data is not changed.
+
+## Edit endpoint
+
+- Method and path: POST /comments/:id/edit
+- Request body fields: CSRF token, body for the comment.
+- CSRF token: Required.
+
