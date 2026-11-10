@@ -8,6 +8,14 @@ export interface User {
   password: string;
 }
 
+export interface Comment {
+  id: number;
+  author: string;
+  body: string;
+  likes: number;
+  created_at: string;
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS comments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
