@@ -34,19 +34,7 @@ await test("Guest delete", async() => {
     });
     assert.strictEqual(postResponse.status, 302);
 
-    const getResponse = await fetch(`http://localhost:3000/comments`, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-            'Cookie': cookie
-        }
-    });
-    const responseText = await getResponse.text();
-    const regex = /name="token" value="([^"]+)"/;
-    const match = regex.exec(responseText);
-    if (!match) throw new Error('No token found in response');
-    const token = match[1];
-    if (!token) throw new Error('No token found');
+    const token = await getToken(cookie);
 
     const result = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
     assert.ok(result);
@@ -79,19 +67,7 @@ await test("Owner delete", async() => {
     });
     assert.strictEqual(postResponse.status, 302);
 
-    const getResponse = await fetch(`http://localhost:3000/comments`, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-            'Cookie': cookie
-        }
-    });
-    const responseText = await getResponse.text();
-    const regex = /name="token" value="([^"]+)"/;
-    const match = regex.exec(responseText);
-    if (!match) throw new Error('No token found in response');
-    const token = match[1];
-    if (!token) throw new Error('No token found');
+    const token = await getToken(cookie);
 
     const result = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
     assert.ok(result);
@@ -132,21 +108,8 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     
     const cookieBob = await login('Bob', '5678');
 
-    const getResponseBob = await fetch(`http://localhost:3000/comments`, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-            'Cookie': cookieBob
-        }
-    });
-    const responseTextBob = await getResponseBob.text();
-    const regexBob = /name="token" value="([^"]+)"/;
-    const matchBob = regexBob.exec(responseTextBob);
-    if (!matchBob) throw new Error('No token found in response');
-    const tokenBob = matchBob[1];
-    if (!tokenBob) throw new Error('No token found');
+    const tokenBob = await getToken(cookieBob);
 
-    // Owner delete
     const userResponse = await fetch(`http://localhost:3000/comments/${newCommentId}/delete`, {
         method: 'POST',
         redirect: 'manual',
@@ -160,6 +123,23 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
     assert.ok(result2);
 });
+
+async function getToken(cookie: string): Promise<string> {
+    const getResponse = await fetch(`http://localhost:3000/comments`, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+            'Cookie': cookie
+        }
+    });
+    const responseText = await getResponse.text();
+    const regex = /name="token" value="([^"]+)"/;
+    const match = regex.exec(responseText);
+    if (!match) throw new Error('No token found in response');
+    const token = match[1];
+    if (!token) throw new Error('No token found');
+    return token;
+}
 
 async function login(username: string, password: string): Promise<string> {
     const loginResponse = await fetch(`http://localhost:3000/auth/login`, {
