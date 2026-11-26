@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import Database from "better-sqlite3";
 import test from 'node:test';
+import crypto from 'node:crypto';
 
 import type { Comment } from "../src/db.js";
 
@@ -22,7 +23,7 @@ await test('guest can read comments', async() => {
 await test("Guest delete", async() => {
     const cookie = await login('Alice', '1234');
     
-    const newBody = "fourth comment " + Date.now();
+    const newBody = createNewBody();
     const author = "Alice";
     const postResponse = await fetch(`http://localhost:3000/comments`, {
         method: 'POST',
@@ -55,7 +56,7 @@ await test("Guest delete", async() => {
 await test("Owner delete", async() => {
     const cookie = await login('Alice', '1234');
     
-    const newBody = "fourth comment " + Date.now();
+    const newBody = createNewBody();
     const author = "Alice";
     const postResponse = await fetch(`http://localhost:3000/comments`, {
         method: 'POST',
@@ -90,7 +91,7 @@ await test("Owner delete", async() => {
 
 await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const cookie = await login('Alice', '1234');
-    const newBody = "fourth comment " + Date.now();
+    const newBody = createNewBody();
     const author = "Alice";
     const postResponse = await fetch(`http://localhost:3000/comments`, {
         method: 'POST',
@@ -123,6 +124,10 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
     assert.ok(result2);
 });
+
+function createNewBody(): string {
+    return crypto.randomUUID();
+}
 
 async function getToken(cookie: string): Promise<string> {
     const getResponse = await fetch(`http://localhost:3000/comments`, {
