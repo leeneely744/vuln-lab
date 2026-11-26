@@ -20,15 +20,7 @@ await test('guest can read comments', async() => {
 });
 
 await test("Guest delete", async() => {
-    const loginResponse = await fetch(`http://localhost:3000/auth/login`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ username: 'Alice', password: '1234' })
-    });
-    const cookieStr = loginResponse.headers.get('set-cookie');
-    if (!cookieStr) throw new Error('No set-cookie header found');
-    const cookie = cookieStr.split(';')[0];
-    if (!cookie) throw new Error('No cookie found');
+    const cookie = await login('Alice', '1234');
     
     const newBody = "fourth comment " + Date.now();
     const author = "Alice";
@@ -73,15 +65,7 @@ await test("Guest delete", async() => {
 });
 
 await test("Owner delete", async() => {
-    const loginResponse = await fetch(`http://localhost:3000/auth/login`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ username: 'Alice', password: '1234' })
-    });
-    const cookieStr = loginResponse.headers.get('set-cookie');
-    if (!cookieStr) throw new Error('No set-cookie header found');
-    const cookie = cookieStr.split(';')[0];
-    if (!cookie) throw new Error('No cookie found');
+    const cookie = await login('Alice', '1234');
     
     const newBody = "fourth comment " + Date.now();
     const author = "Alice";
@@ -129,16 +113,7 @@ await test("Owner delete", async() => {
 });
 
 await test("IDOR: Bob tries to delete Alice's comment", async() => {
-    const loginResponse = await fetch(`http://localhost:3000/auth/login`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ username: 'Alice', password: '1234' })
-    });
-    const cookieStr = loginResponse.headers.get('set-cookie');
-    if (!cookieStr) throw new Error('No set-cookie header found');
-    const cookie = cookieStr.split(';')[0];
-    if (!cookie) throw new Error('No cookie found');
-    
+    const cookie = await login('Alice', '1234');
     const newBody = "fourth comment " + Date.now();
     const author = "Alice";
     const postResponse = await fetch(`http://localhost:3000/comments`, {
@@ -155,15 +130,7 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     assert.ok(result);
     const newCommentId = result.id;
     
-    const loginResponseBob = await fetch(`http://localhost:3000/auth/login`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ username: 'Bob', password: '5678' })
-    });
-    const cookieStrBob = loginResponseBob.headers.get('set-cookie');
-    if (!cookieStrBob) throw new Error('No set-cookie header found');
-    const cookieBob = cookieStrBob.split(';')[0];
-    if (!cookieBob) throw new Error('No cookie found');
+    const cookieBob = await login('Bob', '5678');
 
     const getResponseBob = await fetch(`http://localhost:3000/comments`, {
         method: 'GET',
@@ -193,3 +160,16 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
     assert.ok(result2);
 });
+
+async function login(username: string, password: string): Promise<string> {
+    const loginResponse = await fetch(`http://localhost:3000/auth/login`, {
+        method: 'POST',
+        redirect: 'manual',
+        body: new URLSearchParams({ username, password })
+    });
+    const cookieStr = loginResponse.headers.get('set-cookie');
+    if (!cookieStr) throw new Error('No set-cookie header found');
+    const cookie = cookieStr.split(';')[0];
+    if (!cookie) throw new Error('No cookie found');
+    return cookie;
+}
