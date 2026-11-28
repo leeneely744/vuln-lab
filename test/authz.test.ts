@@ -30,14 +30,15 @@ await test("Guest delete", async() => {
 
     const token = await getToken(cookie);
 
-    const result = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
+    const result = getComment(author, newBody);
     assert.ok(result);
     const newCommentId = result.id;
     
     // guest delete
     const guestResponse = await deleteComment(newCommentId, token);
     assert.strictEqual(guestResponse.status, 401);
-    const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
+    const result2 = getComment(author, newBody);
+    assert.ok(result2);
     assert.strictEqual(result2.id, newCommentId);
     assert.strictEqual(result2.body, newBody);
 });
@@ -52,7 +53,7 @@ await test("Owner delete", async() => {
 
     const token = await getToken(cookie);
 
-    const result = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
+    const result = getComment(author, newBody);
     assert.ok(result);
     const newCommentId = result.id;
     
@@ -60,7 +61,7 @@ await test("Owner delete", async() => {
     const userResponse = await deleteComment(newCommentId, token, cookie);
     assert.strictEqual(userResponse.status, 302);
 
-    const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
+    const result2 = getComment(author, newBody);
     assert.strictEqual(result2, undefined);
 });
 
@@ -71,7 +72,7 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const postResponse = await postComment(author, newBody, cookie);
     assert.strictEqual(postResponse.status, 302);
 
-    const result = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
+    const result = getComment(author, newBody);
     assert.ok(result);
     const newCommentId = result.id;
     
@@ -82,18 +83,25 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const userResponse = await deleteComment(newCommentId, tokenBob, cookieBob);
     assert.strictEqual(userResponse.status, 403);
 
-    const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
+    const result2 = getComment(author, newBody);
     assert.ok(result2);
 });
 
+function getComment(author: string, body: string): Comment | undefined {
+    const sql = `SELECT * FROM comments WHERE author = ? AND body = ?`;
+    return db.prepare(sql).get(author, body) as Comment | undefined;
+}
+
 async function deleteComment(commentId: number, token: string, cookie?: string): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (typeof cookie !== 'undefined') {
+        headers['Cookie'] = cookie;
+    }
     const userResponse = await fetch(`http://localhost:3000/comments/${commentId}/delete`, {
         method: 'POST',
         redirect: 'manual',
         body: new URLSearchParams({ token }),
-        headers: {
-            'Cookie': cookie ?? ''
-        }
+        headers: headers
     });
     return userResponse;
 }
