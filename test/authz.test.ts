@@ -25,14 +25,7 @@ await test("Guest delete", async() => {
     
     const newBody = createNewBody();
     const author = "Alice";
-    const postResponse = await fetch(`http://localhost:3000/comments`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ author, body: newBody }),
-        headers: {
-            'Cookie': cookie
-        }
-    });
+    const postResponse = await postComment(author, newBody, cookie);
     assert.strictEqual(postResponse.status, 302);
 
     const token = await getToken(cookie);
@@ -42,11 +35,7 @@ await test("Guest delete", async() => {
     const newCommentId = result.id;
     
     // guest delete
-    const guestResponse = await fetch(`http://localhost:3000/comments/${newCommentId}/delete`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ token: token })
-    });
+    const guestResponse = await deleteComment(newCommentId, token);
     assert.strictEqual(guestResponse.status, 401);
     const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
     assert.strictEqual(result2.id, newCommentId);
@@ -58,14 +47,7 @@ await test("Owner delete", async() => {
     
     const newBody = createNewBody();
     const author = "Alice";
-    const postResponse = await fetch(`http://localhost:3000/comments`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ author, body: newBody }),
-        headers: {
-            'Cookie': cookie
-        }
-    });
+    const postResponse = await postComment(author, newBody, cookie);
     assert.strictEqual(postResponse.status, 302);
 
     const token = await getToken(cookie);
@@ -75,14 +57,7 @@ await test("Owner delete", async() => {
     const newCommentId = result.id;
     
     // Owner delete
-    const userResponse = await fetch(`http://localhost:3000/comments/${newCommentId}/delete`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ token: token }),
-        headers: {
-            'Cookie': cookie
-        }
-    });
+    const userResponse = await deleteComment(newCommentId, token, cookie);
     assert.strictEqual(userResponse.status, 302);
 
     const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
@@ -93,14 +68,7 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const cookie = await login('Alice', '1234');
     const newBody = createNewBody();
     const author = "Alice";
-    const postResponse = await fetch(`http://localhost:3000/comments`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ author, body: newBody }),
-        headers: {
-            'Cookie': cookie
-        }
-    });
+    const postResponse = await postComment(author, newBody, cookie);
     assert.strictEqual(postResponse.status, 302);
 
     const result = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
@@ -111,19 +79,36 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
 
     const tokenBob = await getToken(cookieBob);
 
-    const userResponse = await fetch(`http://localhost:3000/comments/${newCommentId}/delete`, {
-        method: 'POST',
-        redirect: 'manual',
-        body: new URLSearchParams({ token: tokenBob }),
-        headers: {
-            'Cookie': cookieBob
-        }
-    });
+    const userResponse = await deleteComment(newCommentId, tokenBob, cookieBob);
     assert.strictEqual(userResponse.status, 403);
 
     const result2 = db.prepare(`SELECT * FROM comments WHERE author = ? AND body = ?`).get(author, newBody) as Comment;
     assert.ok(result2);
 });
+
+async function deleteComment(commentId: number, token: string, cookie?: string): Promise<Response> {
+    const userResponse = await fetch(`http://localhost:3000/comments/${commentId}/delete`, {
+        method: 'POST',
+        redirect: 'manual',
+        body: new URLSearchParams({ token }),
+        headers: {
+            'Cookie': cookie ?? ''
+        }
+    });
+    return userResponse;
+}
+
+async function postComment(author: string, body: string, cookie: string): Promise<Response> {
+    const postResponse = await fetch(`http://localhost:3000/comments`, {
+        method: 'POST',
+        redirect: 'manual',
+        body: new URLSearchParams({ author, body }),
+        headers: {
+            'Cookie': cookie
+        }
+    });
+    return postResponse;
+}
 
 function createNewBody(): string {
     return crypto.randomUUID();
