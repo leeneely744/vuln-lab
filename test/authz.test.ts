@@ -70,6 +70,18 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     assert.ok(result2);
 });
 
+await test("guest cannot post comments", async() => {
+    const author = "Alice";
+    const token = await getToken();
+
+    const newBody = createNewBody();
+    const postResponse = await postComment(author, newBody, undefined, token);
+    assert.strictEqual(postResponse.status, 401);
+
+    const result2 = getComment(author, newBody);
+    assert.strictEqual(result2, undefined);
+});
+
 async function postAndGetCommentId(author: string, body: string, cookie: string): Promise<number> {
     const postResponse = await postComment(author, body, cookie);
     assert.strictEqual(postResponse.status, 302);
@@ -98,14 +110,16 @@ async function deleteComment(commentId: number, token: string, cookie?: string):
     return userResponse;
 }
 
-async function postComment(author: string, body: string, cookie: string): Promise<Response> {
+async function postComment(author: string, body: string, cookie?: string, token?: string): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (typeof cookie !== 'undefined') {
+        headers['Cookie'] = cookie;
+    }
     const postResponse = await fetch(`http://localhost:3000/comments`, {
         method: 'POST',
         redirect: 'manual',
-        body: new URLSearchParams({ author, body }),
-        headers: {
-            'Cookie': cookie
-        }
+        body: new URLSearchParams({ author, body, token: token ?? '' }),
+        headers: headers
     });
     return postResponse;
 }
@@ -114,13 +128,15 @@ function createNewBody(): string {
     return crypto.randomUUID();
 }
 
-async function getToken(cookie: string): Promise<string> {
+async function getToken(cookie?: string): Promise<string> {
+    const headers: Record<string, string> = {};
+    if (typeof cookie !== 'undefined') {
+        headers['Cookie'] = cookie;
+    }
     const getResponse = await fetch(`http://localhost:3000/comments`, {
         method: 'GET',
         redirect: 'manual',
-        headers: {
-            'Cookie': cookie
-        }
+        headers: headers
     });
     const responseText = await getResponse.text();
     const regex = /name="token" value="([^"]+)"/;
