@@ -31,7 +31,7 @@ await test("Guest delete", async() => {
     // guest delete
     const guestResponse = await deleteComment(newCommentId, token);
     assert.strictEqual(guestResponse.status, 401);
-    const result2 = getComment(author, newBody);
+    const result2 = getComment(newBody, author);
     assert.ok(result2);
     assert.strictEqual(result2.id, newCommentId);
     assert.strictEqual(result2.body, newBody);
@@ -49,7 +49,7 @@ await test("Owner delete", async() => {
     const userResponse = await deleteComment(newCommentId, token, cookie);
     assert.strictEqual(userResponse.status, 302);
 
-    const result2 = getComment(author, newBody);
+    const result2 = getComment(newBody, author);
     assert.strictEqual(result2, undefined);
 });
 
@@ -66,7 +66,7 @@ await test("IDOR: Bob tries to delete Alice's comment", async() => {
     const userResponse = await deleteComment(newCommentId, tokenBob, cookieBob);
     assert.strictEqual(userResponse.status, 403);
 
-    const result2 = getComment(author, newBody);
+    const result2 = getComment(newBody, author);
     assert.ok(result2);
 });
 
@@ -78,22 +78,37 @@ await test("guest cannot post comments", async() => {
     const postResponse = await postComment(author, newBody, undefined, token);
     assert.strictEqual(postResponse.status, 401);
 
-    const result2 = getComment(author, newBody);
+    const result2 = getComment(newBody, author);
     assert.strictEqual(result2, undefined);
+});
+
+await test("A comment is saved as session user", async() => {
+    const author = "Bob";
+    const cookie = await login(author, '5678');
+    const token = await getToken(cookie);
+
+    const dummyAuthor = "Alice";
+    const newBody = createNewBody();
+    const response = await postComment(dummyAuthor, newBody, cookie, token);
+    assert.strictEqual(response.status, 302);
+    
+    const result = getComment(newBody);
+    assert.ok(result);
+    assert.strictEqual(result.author, author);
 });
 
 async function postAndGetCommentId(author: string, body: string, cookie: string): Promise<number> {
     const postResponse = await postComment(author, body, cookie);
     assert.strictEqual(postResponse.status, 302);
 
-    const result = getComment(author, body);
+    const result = getComment(body, author);
     assert.ok(result);
     return result.id;
 }
 
-function getComment(author: string, body: string): Comment | undefined {
-    const sql = `SELECT * FROM comments WHERE author = ? AND body = ?`;
-    return db.prepare(sql).get(author, body) as Comment | undefined;
+function getComment(body: string, author?: string): Comment | undefined {
+    const sql = `SELECT * FROM comments WHERE body = ?` + (author ? ` AND author = ?` : '');
+    return db.prepare(sql).get(author ? [body, author] : [body]) as Comment | undefined;
 }
 
 async function deleteComment(commentId: number, token: string, cookie?: string): Promise<Response> {
