@@ -97,6 +97,31 @@ await test("A comment is saved as session user", async() => {
     assert.strictEqual(result.author, author);
 });
 
+await test("A logged-in user can see all comments", async() => {
+    const author = "Bob";
+    const cookie = await login(author, '5678');
+    const body1 = createNewBody();
+    await postAndGetCommentId(author, body1, cookie);
+
+    const author2 = "Alice";
+    const cookie2 = await login(author2, '1234');
+    const body2 = createNewBody();
+    await postAndGetCommentId(author2, body2, cookie2);
+    const response = await fetch('http://localhost:3000/comments', {
+        method: 'GET',
+        headers: {
+            'Cookie': cookie2
+        }
+    });
+    assert.strictEqual(response.status, 200);
+
+    const actual = await response.text();
+    
+    // 全員分のコメントが見れるかどうか。
+    assert.ok(actual.includes(body1));
+    assert.ok(actual.includes(body2));
+});
+
 async function postAndGetCommentId(author: string, body: string, cookie: string): Promise<number> {
     const postResponse = await postComment(author, body, cookie);
     assert.strictEqual(postResponse.status, 302);
